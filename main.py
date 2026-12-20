@@ -49,6 +49,9 @@ class Tournament(Base):
     prize_pool = Column(Float, nullable=False)
     max_teams = Column(Integer, nullable=False)
     status = Column(String(20), default="upcoming")
+    room_id = Column(String(50))
+    room_password = Column(String(50))
+    stream_url = Column(String(300))
     game_mode = Column(String(20), default="1v1")
     players_per_team = Column(Integer, default=1)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -327,3 +330,17 @@ def admin_login(phone: str = Form(...), password: str = Form(...), db: Session =
     resp = RedirectResponse(url="/admin", status_code=303)
     resp.set_cookie("access_token", token, httponly=True)
     return resp
+
+@app.post("/admin/set-room/{tournament_id}")
+def set_room(tournament_id: int, room_id: str = Form(...), room_password: str = Form(""), stream_url: str = Form(""), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not user.is_admin:
+        raise HTTPException(403)
+    t = db.query(Tournament).filter(Tournament.id == tournament_id).first()
+    if not t:
+        raise HTTPException(404)
+    t.room_id = room_id
+    t.room_password = room_password
+    t.stream_url = stream_url
+    t.status = "live"
+    db.commit()
+    return RedirectResponse(url="/admin", status_code=303)
