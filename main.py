@@ -156,7 +156,7 @@ def deposit_request(amount: float = Form(...), user: User = Depends(get_current_
 @app.get("/admin", response_class=HTMLResponse)
 def admin_page(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if not user.is_admin:
-        raise HTTPException(status_code=403, detail="Admin only")
+        return HTMLResponse(content="<h1>403 - Access Denied</h1><p>Yeh page sirf Admin ke liye hai. <a href='/dashboard'>Back to Dashboard</a></p>", status_code=403)
     pending = db.query(Transaction).filter(Transaction.status == "pending").all()
     tournaments = db.query(Tournament).all()
     joins_by_t = {}
