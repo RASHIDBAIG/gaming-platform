@@ -6,3 +6,4 @@ python-jose
 python-multipart
 pillow
 jinja2
+requests

@@ -49,6 +49,8 @@ class Tournament(Base):
     prize_pool = Column(Float, nullable=False)
     max_teams = Column(Integer, nullable=False)
     status = Column(String(20), default="upcoming")
+    game_mode = Column(String(20), default="1v1")
+    players_per_team = Column(Integer, default=1)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 Base.metadata.create_all(bind=engine)
@@ -256,4 +258,47 @@ def declare_winner(tournament_id: int, winner_user_id: int = Form(...), user: Us
     
     t.status = "completed"
     db.commit()
+    return RedirectResponse(url="/admin", status_code=303)
+
+@app.post("/admin/delete-tournament/{tournament_id}")
+def delete_tournament(tournament_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not user.is_admin:
+        raise HTTPException(403)
+    t = db.query(Tournament).filter(Tournament.id == tournament_id).first()
+    if not t:
+        raise HTTPException(404)
+    # Joined users ka locked balance wapas karein
+    joins = db.query(TournamentJoin).filter(TournamentJoin.tournament_id == tournament_id).all()
+    for j in joins:
+        u = db.query(User).filter(User.id == j.user_id).first()
+        if u and t.status != "completed":
+            u.locked_balance -= t.entry_fee
+            u.wallet_balance += t.entry_fee
+        db.delete(j)
+    db.delete(t)
+    db.commit()
+    return RedirectResponse(url="/admin", status_code=303)
+
+@app.post("/admin/delete-transaction/{tx_id}")
+def delete_transaction(tx_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not user.is_admin:
+        raise HTTPException(403)
+    tx = db.query(Transaction).filter(Transaction.id == tx_id).first()
+    if tx:
+        db.delete(tx)
+        db.commit()
+    return RedirectResponse(url="/admin", status_code=303)
+
+@app.post("/admin/delete-user/{user_id}")
+def delete_user(user_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not user.is_admin:
+        raise HTTPException(403)
+    if user_id == user.id:
+        raise HTTPException(400, "Cannot delete yourself")
+    u = db.query(User).filter(User.id == user_id).first()
+    if u:
+        db.query(Transaction).filter(Transaction.user_id == user_id).delete()
+        db.query(TournamentJoin).filter(TournamentJoin.user_id == user_id).delete()
+        db.delete(u)
+        db.commit()
     return RedirectResponse(url="/admin", status_code=303)

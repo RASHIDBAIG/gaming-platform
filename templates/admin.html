@@ -1,39 +1,99 @@
-﻿<!DOCTYPE html><html><head><title>Admin</title>
-<style>body{font-family:Arial;padding:30px;background:#111;color:#fff}
-table{width:100%;border-collapse:collapse;margin-bottom:20px}td,th{padding:8px;border:1px solid #333;text-align:left}
-button{padding:5px 15px;background:#0f0;border:0;cursor:pointer}
+﻿<!DOCTYPE html><html><head><title>Admin Panel</title>
+<style>
+body{font-family:Arial;padding:20px;background:#111;color:#fff}
+table{width:100%;border-collapse:collapse;margin-bottom:20px}
+td,th{padding:8px;border:1px solid #333;text-align:left}
+button{padding:5px 15px;background:#0f0;border:0;cursor:pointer;margin:2px}
+.del-btn{background:#f00;color:#fff;padding:3px 10px;border:0;cursor:pointer;border-radius:4px}
 input,select{padding:8px;margin:5px;background:#222;color:#fff;border:1px solid #444}
-.box{background:#222;padding:15px;margin:10px 0;border-radius:8px}</style></head>
-<body><h1>Admin Panel</h1>
+.box{background:#222;padding:15px;margin:10px 0;border-radius:8px}
+.live{background:#f00;padding:3px 8px;border-radius:4px;font-weight:bold}
+.upcoming{background:#ff0;color:#000;padding:3px 8px;border-radius:4px}
+.completed{background:#0f0;color:#000;padding:3px 8px;border-radius:4px}
+</style></head>
+<body><h1>Admin Panel - Live Control</h1>
 
 <div class="box">
 <h2>➕ Add New Tournament</h2>
 <form method="post" action="/admin/add-tournament">
-<input name="title" placeholder="Title" required>
-<input name="game" placeholder="Game" required>
-<input type="number" name="entry_fee" placeholder="Entry Fee" required>
-<input type="number" name="prize_pool" placeholder="Prize Pool" required>
+<input name="title" placeholder="Title (e.g. Tekken 2v2 Cup)" required>
+<select name="game" required>
+<option value="">Select Game</option>
+<optgroup label="Fighting Games">
+<option value="Tekken 7">Tekken 7</option>
+<option value="Tekken Tag 2">Tekken Tag Tournament 2</option>
+<option value="Tekken 8">Tekken 8</option>
+<option value="Street Fighter 6">Street Fighter 6</option>
+<option value="Mortal Kombat 11">Mortal Kombat 11</option>
+<option value="Mortal Kombat 1">Mortal Kombat 1</option>
+<option value="Dragon Ball FighterZ">Dragon Ball FighterZ</option>
+<option value="Guilty Gear Strive">Guilty Gear Strive</option>
+</optgroup>
+<optgroup label="Battle Royale / Other">
+<option value="PUBG">PUBG</option>
+<option value="Free Fire">Free Fire</option>
+<option value="FIFA">FIFA / EA FC</option>
+<option value="Other">Other</option>
+</optgroup>
+</select>
+<select name="game_mode" required>
+<option value="1v1">1v1 (Solo)</option>
+<option value="2v2">2v2 (Tag Team)</option>
+<option value="3v3">3v3</option>
+<option value="4v4">4v4</option>
+</select>
+<input type="number" name="players_per_team" placeholder="Players/Team" value="1" min="1" max="10" required>
+<input type="number" name="entry_fee" placeholder="Entry Fee (Rs.)" required>
+<input type="number" name="prize_pool" placeholder="Prize Pool (Rs.)" required>
 <input type="number" name="max_teams" placeholder="Max Teams" required>
-<button type="submit">Create</button>
+<input type="number" name="max_players" placeholder="Max Players" value="100">
+<input type="datetime-local" name="start_time" required>
+<button type="submit">Create Tournament</button>
 </form>
 </div>
 
 <div class="box">
-<h2>🏆 Declare Winner</h2>
-{% if tournaments %}
+<h2>🎮 Live Match Control</h2>
 {% for t in tournaments %}
-<form method="post" action="/admin/declare-winner/{{ t.id }}" style="margin:5px 0">
-<strong>{{ t.title }}</strong> ({{ t.status }})
+<div style="border:1px solid #444;padding:10px;margin:10px 0;border-radius:6px">
+<strong>{{ t.title }}</strong> ({{ t.game }} - {{ t.game_mode }}) - 
+{% if t.status == 'live' %}<span class="live">🔴 LIVE</span>
+{% elif t.status == 'completed' %}<span class="completed">✅ COMPLETED</span>
+{% else %}<span class="upcoming">⏳ UPCOMING</span>{% endif %}
+<form method="post" action="/admin/delete-tournament/{{ t.id }}" style="display:inline;float:right">
+<button type="submit" class="del-btn" onclick="return confirm('Delete this tournament?')">🗑 Delete</button>
+</form>
+<br>
+<small>Time: {{ t.start_time }} | Entry: Rs.{{ t.entry_fee }} | Prize: Rs.{{ t.prize_pool }} | Teams: {{ joins_by_t[t.id]|length }}/{{ t.max_teams }} | Players/Team: {{ t.players_per_team }}</small>
+<br>
+{% if t.room_id %}<small>Room/Lobby ID: <b>{{ t.room_id }}</b> | Pass: <b>{{ t.room_password }}</b></small><br>{% endif %}
+
+{% if t.status == 'upcoming' %}
+<form method="post" action="/admin/set-room/{{ t.id }}" style="margin-top:5px">
+<input name="room_id" placeholder="Lobby/Room ID" required>
+<input name="room_password" placeholder="Password (optional)">
+<input name="stream_url" placeholder="Live Stream URL (YouTube/Discord)" style="width:300px">
+<button type="submit" style="background:#ff0;color:#000">Start Match (LIVE)</button>
+</form>
+{% elif t.status == 'live' %}
+<form method="post" action="/admin/complete-tournament/{{ t.id }}" style="margin-top:5px">
+<button type="submit" style="background:#0f0;color:#000">Mark Completed</button>
+</form>
+{% endif %}
+
+{% if t.status != 'completed' and joins_by_t[t.id]|length > 0 %}
+<form method="post" action="/admin/declare-winner/{{ t.id }}" style="margin-top:5px">
 <select name="winner_user_id" required>
 <option value="">Select Winner</option>
 {% for j in joins_by_t[t.id] %}
 <option value="{{ j.user_id }}">User ID: {{ j.user_id }}</option>
 {% endfor %}
 </select>
-<button type="submit">Declare Winner</button>
+<button type="submit">Declare Winner (85% Payout)</button>
 </form>
+{% endif %}
+</div>
 {% endfor %}
-{% else %}<p>No tournaments</p>{% endif %}
 </div>
 
 <div class="box">
@@ -41,8 +101,14 @@ input,select{padding:8px;margin:5px;background:#222;color:#fff;border:1px solid 
 <table><tr><th>ID</th><th>User</th><th>Amount</th><th>Type</th><th>Action</th></tr>
 {% for tx in pending %}
 <tr><td>{{ tx.id }}</td><td>{{ tx.user_id }}</td><td>{{ tx.amount }}</td><td>{{ tx.type }}</td>
-<td><form method="post" action="/admin/approve/{{ tx.id }}"><button>Approve</button></form></td></tr>
+<td>
+<form method="post" action="/admin/approve/{{ tx.id }}" style="display:inline"><button>Approve</button></form>
+<form method="post" action="/admin/delete-transaction/{{ tx.id }}" style="display:inline">
+<button type="submit" class="del-btn" onclick="return confirm('Delete this transaction?')">🗑 Delete</button>
+</form>
+</td></tr>
 {% endfor %}</table>
 </div>
 
-<a href="/dashboard">Back to Dashboard</a></body></html>
+<a href="/dashboard">Back to Dashboard</a> | <a href="/logout">Logout</a>
+</body></html>
