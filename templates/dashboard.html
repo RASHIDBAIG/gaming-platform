@@ -1,0 +1,38 @@
+﻿<!DOCTYPE html><html><head><title>Dashboard</title>
+<style>body{font-family:Arial;padding:30px;background:#111;color:#fff}
+.box{background:#222;padding:20px;margin:10px;border-radius:8px}
+input{padding:8px;margin:5px}button{padding:8px 20px;background:#0ff;border:0;cursor:pointer}
+.join-btn{background:#0f0;color:#000;padding:5px 15px;border:0;cursor:pointer;font-weight:bold}
+.joined{background:#555;color:#aaa;padding:5px 15px;border:0;cursor:not-allowed}</style></head>
+<body><h1>Welcome, {{ user.name }}!</h1>
+<div class="box"><h3>💰 Wallet</h3>
+<p>Balance: Rs. {{ "%.2f"|format(user.wallet_balance) }} (Locked: Rs. {{ "%.2f"|format(user.locked_balance) }})</p>
+<form method="post" action="/wallet/deposit-request">
+<input type="number" name="amount" placeholder="Amount" required>
+<button type="submit">Request Deposit</button></form></div>
+
+<div class="box"><h3>🏆 Tournaments</h3>
+{% if tournaments %}
+<table style="width:100%;border-collapse:collapse">
+<tr style="background:#333"><th>Title</th><th>Game</th><th>Entry</th><th>Prize</th><th>Status</th><th>Action</th></tr>
+{% for t in tournaments %}
+<tr style="border-bottom:1px solid #333">
+<td>{{ t.title }}</td>
+<td>{{ t.game }}</td>
+<td>Rs. {{ t.entry_fee }}</td>
+<td>Rs. {{ t.prize_pool }}</td>
+<td>{{ t.status }}</td>
+<td>
+{% if t.id in joined_ids %}
+<span class="joined">Joined ✅</span>
+{% else %}
+<form method="post" action="/tournament/join/{{ t.id }}" style="display:inline">
+<button type="submit" class="join-btn">Join (Rs. {{ t.entry_fee }})</button>
+</form>
+{% endif %}
+</td>
+</tr>
+{% endfor %}
+</table>
+{% else %}<p>No tournaments yet. Admin will add soon.</p>{% endif %}</div>
+<a href="/logout">Logout</a></body></html>

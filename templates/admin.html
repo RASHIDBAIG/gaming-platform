@@ -1,0 +1,48 @@
+﻿<!DOCTYPE html><html><head><title>Admin</title>
+<style>body{font-family:Arial;padding:30px;background:#111;color:#fff}
+table{width:100%;border-collapse:collapse;margin-bottom:20px}td,th{padding:8px;border:1px solid #333;text-align:left}
+button{padding:5px 15px;background:#0f0;border:0;cursor:pointer}
+input,select{padding:8px;margin:5px;background:#222;color:#fff;border:1px solid #444}
+.box{background:#222;padding:15px;margin:10px 0;border-radius:8px}</style></head>
+<body><h1>Admin Panel</h1>
+
+<div class="box">
+<h2>➕ Add New Tournament</h2>
+<form method="post" action="/admin/add-tournament">
+<input name="title" placeholder="Title" required>
+<input name="game" placeholder="Game" required>
+<input type="number" name="entry_fee" placeholder="Entry Fee" required>
+<input type="number" name="prize_pool" placeholder="Prize Pool" required>
+<input type="number" name="max_teams" placeholder="Max Teams" required>
+<button type="submit">Create</button>
+</form>
+</div>
+
+<div class="box">
+<h2>🏆 Declare Winner</h2>
+{% if tournaments %}
+{% for t in tournaments %}
+<form method="post" action="/admin/declare-winner/{{ t.id }}" style="margin:5px 0">
+<strong>{{ t.title }}</strong> ({{ t.status }})
+<select name="winner_user_id" required>
+<option value="">Select Winner</option>
+{% for j in joins_by_t[t.id] %}
+<option value="{{ j.user_id }}">User ID: {{ j.user_id }}</option>
+{% endfor %}
+</select>
+<button type="submit">Declare Winner</button>
+</form>
+{% endfor %}
+{% else %}<p>No tournaments</p>{% endif %}
+</div>
+
+<div class="box">
+<h2>💰 Pending Transactions</h2>
+<table><tr><th>ID</th><th>User</th><th>Amount</th><th>Type</th><th>Action</th></tr>
+{% for tx in pending %}
+<tr><td>{{ tx.id }}</td><td>{{ tx.user_id }}</td><td>{{ tx.amount }}</td><td>{{ tx.type }}</td>
+<td><form method="post" action="/admin/approve/{{ tx.id }}"><button>Approve</button></form></td></tr>
+{% endfor %}</table>
+</div>
+
+<a href="/dashboard">Back to Dashboard</a></body></html>
